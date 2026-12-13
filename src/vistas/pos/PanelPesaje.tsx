@@ -31,6 +31,7 @@ export default function PanelPesaje({ producto, alCerrarPanel }: PanelPesajeProp
     formato: basculaFormato,
   });
 
+  // Guardaremos los dígitos crudos como string sin puntos (ej. "456" = 0.456)
   const [digitosManuales, setDigitosManuales] = useState<string>("");
 
   useEffect(() => {
@@ -49,15 +50,17 @@ export default function PanelPesaje({ producto, alCerrarPanel }: PanelPesajeProp
   const agregarDigito = (digito: string) => {
     setDigitosManuales((actual) => {
       if (digito === "C") return "";
-      if (digito === "." && actual.includes(".")) return actual;
-      if (actual === "" && digito === ".") return "0.";
-      return actual === "0" && digito !== "." ? digito : `${actual}${digito}`;
+      if (digito === ".") return actual; // Se ignora el punto en este modo de caja registradora
+      
+      const nuevo = (actual + digito).replace(/^0+/, "");
+      return nuevo.slice(0, 7); // Máximo 7 dígitos (9999.999)
     });
   };
 
   const parsearPesoManual = () => {
-    if (!digitosManuales || digitosManuales === ".") return 0;
-    return parseFloat(digitosManuales);
+    if (!digitosManuales) return 0;
+    // Convierte "456" a 0.456
+    return parseInt(digitosManuales, 10) / 1000;
   };
 
   const obtenerCantidadConvertida = (pesoEnKg: number) => {
@@ -70,39 +73,31 @@ export default function PanelPesaje({ producto, alCerrarPanel }: PanelPesajeProp
     }
   };
 
-  if (!producto) {
-    return (
-      <div className="w-full md:w-[min(35%,380px)] flex flex-col gap-4 shrink-0 h-full animate-in fade-in">
-        <div className="efecto-cristal rounded-2xl p-4 flex flex-col items-center justify-center min-h-[360px] h-full border border-slate-200/50 dark:border-white/10 text-slate-400">
-          <Scale size={48} className="opacity-20 mb-3 text-emerald-600" />
-          <p className="text-center font-bold text-slate-500">Estación de Pesaje</p>
-          <p className="text-xs text-center mt-1">Selecciona un producto a granel de la cuadrícula para imprimir su etiqueta.</p>
-        </div>
-      </div>
-    );
-  }
-
-  const unidadAbreviatura = abreviaturaUnidad(producto.unidad);
-  const unidadDisplay = esLiquido ? "LITROS" : producto.unidad.toUpperCase();
-  const sugerenciasPeso = [0.25, 0.5, 0.8, 1].map((pesoKg) => {
-    const cantidad = obtenerCantidadConvertida(pesoKg);
-    return {
-      cantidad,
-      etiqueta: producto.unidad === "KG"
-        ? (pesoKg === 1 ? "1 Kg" : `${pesoKg.toFixed(3).slice(1)} Kg`)
-        : `${cantidad.toLocaleString("es-MX")} ${unidadAbreviatura}`,
-    };
-  });
+  // --- VARIABLES Y CÁLCULOS (Reubicados antes del return) ---
+  const unidadAbreviatura = producto ? abreviaturaUnidad(producto.unidad) : "";
+  const unidadDisplay = producto ? (esLiquido ? "LITROS" : producto.unidad.toUpperCase()) : "";
   
   let cantidadFinal = parsearPesoManual();
   if (basculaConectada && permiteUsoBascula && pesoActual > 0) {
     cantidadFinal = obtenerCantidadConvertida(pesoActual);
   }
   
-  const precioCalculado = cantidadFinal * producto.precio;
+  const precioCalculado = cantidadFinal * (producto?.precio || 0);
+
+  const sugerenciasPeso = [0.25, 0.5, 0.8, 1].map((pesoKg) => {
+    const cantidad = obtenerCantidadConvertida(pesoKg);
+    return {
+      cantidad,
+      // Guardamos la conversión exacta para el input manual (ej: 0.25 -> "250")
+      valorDigitos: Math.round(cantidad * 1000).toString(),
+      etiqueta: producto?.unidad === "KG"
+        ? (pesoKg === 1 ? "1 Kg" : `${pesoKg.toFixed(3).slice(1)} Kg`)
+        : `${cantidad.toLocaleString("es-MX")} ${unidadAbreviatura}`,
+    };
+  });
 
   const imprimirYLimpiar = () => {
-    if (cantidadFinal <= 0) return;
+    if (cantidadFinal <= 0 || !producto) return;
     
     const codigoInteligente = `V~${producto.codigo_barras}~${precioCalculado.toFixed(2)}`;
     const nombreConPeso = `${producto.nombre} (${cantidadFinal.toFixed(3)}${unidadAbreviatura})`;
@@ -117,8 +112,7 @@ export default function PanelPesaje({ producto, alCerrarPanel }: PanelPesajeProp
     alCerrarPanel();
   };
 
-  // Escuchar teclado físico para ingreso manual cuando la báscula no está en uso
-  // eslint-disable-next-line react-hooks/rules-of-hooks
+  // --- EFECTO DE TECLADO FÍSICO (Reubicado antes del return) ---
   useEffect(() => {
     if (!producto || (basculaConectada && permiteUsoBascula)) return;
     
@@ -136,7 +130,7 @@ export default function PanelPesaje({ producto, alCerrarPanel }: PanelPesajeProp
       } else if (evento.key === "Delete" || evento.key.toLowerCase() === "c") {
         evento.preventDefault();
         setDigitosManuales("");
-      } else if (/^[0-9.]$/.test(evento.key)) {
+      } else if (/^[0-9]$/.test(evento.key)) {
         evento.preventDefault();
         agregarDigito(evento.key);
       }
@@ -146,6 +140,22 @@ export default function PanelPesaje({ producto, alCerrarPanel }: PanelPesajeProp
     return () => window.removeEventListener("keydown", manejarTecla);
   }, [producto, basculaConectada, permiteUsoBascula, digitosManuales, cantidadFinal]);
 
+
+  // --- RETURN TEMPRANO ---
+  if (!producto) {
+    return (
+      <div className="w-full md:w-[min(35%,380px)] flex flex-col gap-4 shrink-0 h-full animate-in fade-in">
+        <div className="efecto-cristal rounded-2xl p-4 flex flex-col items-center justify-center min-h-[360px] h-full border border-slate-200/50 dark:border-white/10 text-slate-400">
+          <Scale size={48} className="opacity-20 mb-3 text-emerald-600" />
+          <p className="text-center font-bold text-slate-500">Estación de Pesaje</p>
+          <p className="text-xs text-center mt-1">Selecciona un producto a granel de la cuadrícula para imprimir su etiqueta.</p>
+        </div>
+      </div>
+    );
+  }
+
+
+  // --- RENDERIZADO PRINCIPAL ---
   return (
     <div className="w-full md:w-[min(35%,380px)] flex flex-col gap-3 shrink-0 h-full animate-in slide-in-from-right-4">
       <div className="efecto-cristal rounded-2xl p-5 flex flex-col min-h-[360px] h-full border border-emerald-200/60 dark:border-emerald-900/30 shadow-md">
@@ -199,7 +209,8 @@ export default function PanelPesaje({ producto, alCerrarPanel }: PanelPesajeProp
               inputMode="none"
               readOnly={esAndroid}
               autoFocus
-              value={digitosManuales || "0"} 
+              // Formateo visual del display: simula "0.045", "0.500", etc.
+              value={basculaConectada && permiteUsoBascula ? "" : (parseInt(digitosManuales || "0", 10) / 1000).toFixed(3)} 
               onChange={() => {}} // Manejado por eventos del teclado / botones
               className="w-full text-center text-xl font-bold bg-white dark:bg-slate-900 border-2 border-slate-200 dark:border-white/10 rounded-xl py-2 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/20 text-slate-900 dark:text-slate-100 transition-all" 
               placeholder="0.000" 
@@ -208,11 +219,11 @@ export default function PanelPesaje({ producto, alCerrarPanel }: PanelPesajeProp
             <div className="mt-2">
               <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400">Peso sugerido</span>
               <div className="grid grid-cols-4 gap-1.5 mt-1">
-                {sugerenciasPeso.map(({ cantidad, etiqueta }) => (
+                {sugerenciasPeso.map(({ valorDigitos, etiqueta }) => (
                   <button
                     key={etiqueta}
                     type="button"
-                    onClick={() => setDigitosManuales(String(cantidad))}
+                    onClick={() => setDigitosManuales(valorDigitos)}
                     className="rounded-lg border border-slate-200 bg-white py-1.5 text-[10px] sm:text-xs font-bold text-slate-700 hover:bg-emerald-50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"
                   >
                     {etiqueta}

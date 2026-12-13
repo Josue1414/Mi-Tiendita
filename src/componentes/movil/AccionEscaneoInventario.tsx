@@ -1,4 +1,4 @@
-// src/hooks/useEscanerCodigoBarras.ts
+// src/componentes/movil/AccionEscaneoInventario.tsx
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Camera, CalendarDays, ExternalLink, Minus, Package, Plus, Save, X } from "lucide-react";
@@ -103,7 +103,7 @@ export default function AccionEscaneoInventario() {
         <span>Escanear</span>
       </button>
 
-      {escanerAbierto && createPortal(<ModalEscanerCodigo abierto={true} alCerrar={cerrarEscaner} alDetectar={alDetectar} />, document.body)}
+      {escanerAbierto && createPortal(<ModalEscanerCodigo abierto={true} alCerrar={cerrarEscaner} alDetectar={alDetectar} permitirNuevoProducto />, document.body)}
 
       {producto && createPortal((
         <div className="fixed inset-0 z-[65] flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-sm" onClick={() => setProducto(null)}>

@@ -54,7 +54,10 @@ export interface Configuracion {
 type PreferenciasFiados = Pick<Configuracion, "habilitarFiados" | "modoAccesoFiados">;
 
 const obtenerClavePreferenciasFiados = () =>
-  "preferencias_fiados";
+  `preferencias_fiados_${localStorage.getItem("tienda_id") || "local"}`;
+
+const obtenerClaveBootstrapConfiguracion = (tiendaId: string) =>
+  `bootstrap_configuracion_${tiendaId}`;
 
 const leerPreferenciasFiados = (): Partial<PreferenciasFiados> => {
   try {
@@ -231,15 +234,22 @@ export const useEstadoConfiguracion = create<EstadoConfiguracion>((set, get) => 
       set({ ...estadoLocal, cargando: false });
 
       const sincronizacionNubePermitida = debeSincronizarConNube();
-      const tiendaId = sincronizacionNubePermitida ? await obtenerTiendaIdActual() : null;
+      const tiendaId = localStorage.getItem("tienda_id")
+        || (sincronizacionNubePermitida ? await obtenerTiendaIdActual() : null);
+      const bootstrapCompletado = tiendaId
+        ? localStorage.getItem(obtenerClaveBootstrapConfiguracion(tiendaId)) === "true"
+        : false;
+      const debeDescargarInicial = !sincronizacionNubePermitida
+        && (!configLocal
+          || (configLocal.nombreTienda === CONFIG_INICIAL.nombreTienda && !bootstrapCompletado));
 
-      if (sincronizacionNubePermitida && navigator.onLine && tiendaId) {
+      if ((sincronizacionNubePermitida || debeDescargarInicial) && navigator.onLine && tiendaId) {
         const { data: tiendaNube, error: errorTiendaNube } = await supabase
           .from('tiendas')
           .select('*')
           .eq('id', tiendaId)
           .single();
-        if (!debeSincronizarConNube()) return;
+        if (sincronizacionNubePermitida && !debeSincronizarConNube()) return;
         if (errorTiendaNube) throw errorTiendaNube;
 
         if (tiendaNube) {
@@ -301,7 +311,7 @@ export const useEstadoConfiguracion = create<EstadoConfiguracion>((set, get) => 
             estadoActualizado.mensajeTicket = configLocal.mensajeTicket;
             estadoActualizado.direccionTienda = configLocal.direccionTienda;
 
-            if (navigator.onLine) {
+            if (sincronizacionNubePermitida && navigator.onLine) {
               try {
                 const { data, error } = await supabase
                   .from("tiendas")
@@ -324,6 +334,9 @@ export const useEstadoConfiguracion = create<EstadoConfiguracion>((set, get) => 
           }
 
           await guardarConfiguracionLocal(estadoActualizado);
+          if (debeDescargarInicial) {
+            localStorage.setItem(obtenerClaveBootstrapConfiguracion(tiendaId), "true");
+          }
           set({ ...estadoActualizado, cargando: false });
           return;
         }

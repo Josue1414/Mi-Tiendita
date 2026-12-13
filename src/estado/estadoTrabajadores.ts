@@ -5,6 +5,7 @@ import { cifrarPin, descifrarPin } from "../utilidades/seguridad";
 import { supabase, obtenerTiendaIdActual } from "../servicios/supabase";
 import { useEstadoPlan } from "./estadoPlan"; 
 import { debeSincronizarConNube, enviarAccionLAN } from "../servicios/sincronizacionLAN";
+import { mapearMiembroNube } from "./trabajadoresNube";
 
 export type RolTrabajador = "DUENO" | "SUPERVISOR" | "TRABAJADOR";
 
@@ -21,7 +22,8 @@ export interface PermisosTrabajador {
   soloEstacionPesaje?: boolean;
 }
 
-const obtenerClavePermisosFiados = () => "permisos_fiados_trabajadores";
+const obtenerClavePermisosFiados = () =>
+  `permisos_fiados_trabajadores_${localStorage.getItem("tienda_id") || "local"}`;
 
 const leerPermisosFiadosLocales = (): Record<string, boolean> => {
   try {
@@ -47,6 +49,11 @@ const obtenerPermisosSinFiados = (permisos?: PermisosTrabajador) => {
   delete permisosNube.permisoFiados;
   return permisosNube;
 };
+
+const IDS_DEMO = new Set([
+  "00000000-0000-0000-0000-000000000001",
+  "00000000-0000-0000-0000-000000000002"
+]);
 
 export interface HorarioSemanal {
   tipo: "GENERAL" | "ESPECIFICO";
@@ -122,37 +129,34 @@ export const useEstadoTrabajadores = create<EstadoTrabajadores>((set, get) => ({
       }
 
       const permiteSincronizar = debeSincronizarConNube();
-      const tiendaId = permiteSincronizar ? await obtenerTiendaIdActual() : localStorage.getItem("tienda_id");
+      const tiendaId = localStorage.getItem("tienda_id")
+        || (permiteSincronizar ? await obtenerTiendaIdActual() : null);
+      const soloDatosDemo = trabajadoresLocales.length === 0
+        || trabajadoresLocales.every((trabajador) => IDS_DEMO.has(trabajador.id));
+      const debeDescargarInicial = !permiteSincronizar && soloDatosDemo;
 
-      if (permiteSincronizar && navigator.onLine && tiendaId) {
+      if ((permiteSincronizar || debeDescargarInicial) && navigator.onLine && tiendaId) {
         const { data: miembrosNube, error } = await supabase.from('miembros_tienda').select('*').eq('tienda_id', tiendaId);
 
-        if (miembrosNube) {
-          if (!debeSincronizarConNube()) {
+        if (miembrosNube && miembrosNube.length > 0) {
+          if (permiteSincronizar && !debeSincronizarConNube()) {
             set({ cargando: false });
             return;
           }
-          const trabajadoresNube = miembrosNube.map((m: any) => ({
-            id: m.usuario_id,
-            nombre: m.nombre,
-            rol: m.rol,
-            pin: m.pin_hash ? descifrarPin(m.pin_hash) : "DU1234",
-            activo: m.activo,
-            ventasRealizadas: 0,
-            ingresosGenerados: 0,
-            permisos: {
-              ...(m.permisos || {}),
-              permisoFiados: obtenerPermisoFiadosLocal(m.usuario_id) ?? false
-            },
-            horarioSemanal: m.horario
-          }));
-          const idsNube = new Set(trabajadoresNube.map((t: Trabajador) => t.id));
+          const trabajadoresNube = miembrosNube.map((miembro: unknown) => {
+            const trabajador = mapearMiembroNube(miembro, obtenerPermisoFiadosLocal);
+            if (!trabajador) {
+              throw new Error("Supabase devolvió un miembro de tienda con datos inválidos.");
+            }
+            return trabajador;
+          });
+          const idsNube = new Set(trabajadoresNube.map((trabajador) => trabajador.id));
 
-          for (const t of datosLocales) {
-            if (!idsNube.has(t.id)) await eliminarRegistro("trabajadores", t.id);
+          for (const trabajador of trabajadoresLocales) {
+            if (!idsNube.has(trabajador.id)) await eliminarRegistro("trabajadores", trabajador.id);
           }
-          for (const t of trabajadoresNube) {
-            await guardarRegistro("trabajadores", { ...t, pin: cifrarPin(t.pin) });
+          for (const trabajador of trabajadoresNube) {
+            await guardarRegistro("trabajadores", { ...trabajador, pin: cifrarPin(trabajador.pin) });
           }
 
           set({ trabajadores: trabajadoresNube, cargando: false });
@@ -163,7 +167,7 @@ export const useEstadoTrabajadores = create<EstadoTrabajadores>((set, get) => ({
 
       let estadoTrabajadores: Trabajador[] = [];
       
-      if (trabajadoresLocales.length === 0) {
+      if (trabajadoresLocales.length === 0 && !tiendaId) {
         for (const t of TRABAJADORES_INICIALES) {
           await guardarRegistro("trabajadores", { ...t, pin: cifrarPin(t.pin) });
         }

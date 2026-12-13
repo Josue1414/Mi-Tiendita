@@ -1,6 +1,6 @@
 // src/componentes/ui/ModalAviso.tsx
 import { useEffect } from "react";
-import { AlertTriangle, CheckCircle2, Info, X, Lock, Frown, CalendarClock } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Info, X, Lock, Frown, CalendarClock, ExternalLink } from "lucide-react";
 import { cn } from "../../utilidades/utils";
 
 interface PropsModalAviso {
@@ -8,6 +8,8 @@ interface PropsModalAviso {
   titulo: string;
   mensaje: string;
   tipo?: "info" | "advertencia" | "exito" | "bloqueo" | "recordatorio";
+  enlaceUrl?: string;
+  enlaceTexto?: string;
   alCerrar: () => void;
 }
 
@@ -27,7 +29,15 @@ const colores = {
   recordatorio: "bg-blue-50 text-blue-600 dark:bg-blue-900/20 dark:text-blue-400"
 };
 
-export default function ModalAviso({ abierto, titulo, mensaje, tipo = "info", alCerrar }: PropsModalAviso) {
+export default function ModalAviso({
+  abierto,
+  titulo,
+  mensaje,
+  tipo = "info",
+  enlaceUrl,
+  enlaceTexto,
+  alCerrar,
+}: PropsModalAviso) {
   useEffect(() => {
     if (!abierto) return;
     const manejarTecla = (evento: KeyboardEvent) => {
@@ -77,12 +87,30 @@ export default function ModalAviso({ abierto, titulo, mensaje, tipo = "info", al
             {/* Se agrega whitespace-pre-line para respetar los saltos de línea del mensaje */}
             <p className="text-lg leading-relaxed text-slate-600 dark:text-slate-400 mb-8 px-2 whitespace-pre-line">{mensaje}</p>
             
-            <button onClick={alCerrar} className={cn(
-              "w-full sm:w-auto min-w-[200px] rounded-2xl py-3.5 text-lg font-bold text-white shadow-lg hover:scale-105 transition-all",
-              esBloqueo ? "bg-amber-500 hover:bg-amber-600 shadow-amber-500/30" : "bg-blue-500 hover:bg-blue-600 shadow-blue-500/30"
-            )}>
-              Entendido
-            </button>
+            <div className="flex w-full flex-col items-center gap-3 sm:flex-row sm:justify-center">
+              {enlaceUrl && (
+                <a
+                  href={enlaceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex w-full min-w-[200px] items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-6 py-3.5 text-base font-bold text-white shadow-lg shadow-emerald-600/30 transition-all hover:scale-105 hover:bg-emerald-700 sm:w-auto"
+                >
+                  {enlaceTexto || "Ir a mi cuenta"}
+                  <ExternalLink size={18} />
+                </a>
+              )}
+              <button
+                onClick={alCerrar}
+                className={cn(
+                  "w-full min-w-[160px] rounded-2xl px-6 py-3.5 text-base font-bold text-white shadow-lg transition-all hover:scale-105 sm:w-auto",
+                  esBloqueo
+                    ? "bg-amber-500 hover:bg-amber-600 shadow-amber-500/30"
+                    : "bg-blue-500 hover:bg-blue-600 shadow-blue-500/30"
+                )}
+              >
+                Entendido
+              </button>
+            </div>
           </>
         ) : (
           <>

@@ -35,7 +35,7 @@ declare global {
       guardarImagenBruta: (nombreArchivo: string, base64Data: string) => Promise<{ exito: boolean; error?: string }>;
       leerDatos: (tabla: string) => Promise<any[]>;
       obtenerHardwareId: () => Promise<string>;
-      validarSuscripcionOffline: () => Promise<{ activo: boolean; error?: string }>;
+      validarSuscripcionOffline: () => Promise<{ activo: boolean; error?: string; fechaVencimiento?: string }>;
       sincronizarReloj: (fechaVencimiento: string) => Promise<{ exito: boolean; error?: string }>;
       imprimirSilencioso?: (html: string) => Promise<boolean>;
       iniciarServidorLAN: (tiendaId: string, deviceId: string) => Promise<{ activo: boolean; dispositivosConectados: number; ip: string }>;

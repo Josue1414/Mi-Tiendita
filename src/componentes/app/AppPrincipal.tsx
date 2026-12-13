@@ -1,3 +1,4 @@
+// src/componentes/app/AppPrincipal.tsx
 import { useEffect, useState } from "react";
 import { useEstadoNavegacion, type SeccionApp } from "../../estado/estadoNavegacion";
 import { useEstadoTrabajadores } from "../../estado/estadoTrabajadores";
@@ -26,7 +27,7 @@ import MenuMovil from "./MenuMovil";
 import ModalCerrarSesion from "./ModalCerrarSesion";
 import ModalSeleccionDispositivo from "../ui/ModalSeleccionDispositivo";
 import ModalQRCliente from "../ui/ModalQRCliente";
-import VistaLogin from "../../vistas/VistaLogin";
+import VistaLogin from "../../vistas/login/VistaLogin";
 import VistaPantallaCliente from "../../vistas/VistaPantallaCliente";
 
 export default function AppPrincipal() {
