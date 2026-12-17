@@ -1,10 +1,11 @@
 // src/vistas/secciones_configuracion/SeccionAdministracion.tsx
 import { useRef, useState, useEffect } from "react";
-import { Store, ImageIcon, Trash2, AlertTriangle, Save, CheckCircle2, HardDrive, Info, FolderOpen, FileSpreadsheet } from "lucide-react";
+import { Store, ImageIcon, Trash2, AlertTriangle, Save, CheckCircle2, HardDrive, Info, FolderOpen, FileSpreadsheet, Download } from "lucide-react";
 import { useEstadoConfiguracion } from "../../estado/estadoConfiguracion";
 import { useEstadoInventario } from "../../estado/estadoInventario";
 import { useEstadoTrabajadores } from "../../estado/estadoTrabajadores";
 import { leerProductosExcel } from "../../servicios/importadorProductos";
+import { exportarInventarioExcel } from "../../servicios/exportadorInventario";
 import { cn } from "../../utilidades/utils";
 import { guardarImagenLocal } from "../../servicios/baseDatosLocal";
 import AyudaContextual from "../../componentes/ui/AyudaContextual";
@@ -43,7 +44,7 @@ export default function SeccionAdministracion({ setAviso }: PropsSeccionConfig) 
     actualizarDatosTienda, setDirectorioImagenes, setTeclaCobro, actualizarDatosPago
   } = useEstadoConfiguracion();
 
-  const { productos, agregarProducto } = useEstadoInventario();
+  const { productos, categorias, agregarProducto } = useEstadoInventario();
   const { trabajadorActivo } = useEstadoTrabajadores();
   
   const esDueño = trabajadorActivo?.rol === "DUENO";
@@ -200,6 +201,24 @@ export default function SeccionAdministracion({ setAviso }: PropsSeccionConfig) 
     }
   };
 
+  const manejarExportarInventario = () => {
+    if (!esDueño) return;
+
+    try {
+      exportarInventarioExcel(productos, categorias, nombreTienda);
+      setAviso({
+        titulo: "Exportación completada",
+        mensaje: `Se exportaron ${productos.length} productos con sus categorías y lotes.`,
+      });
+    } catch (error) {
+      console.error("No se pudo exportar el inventario a Excel:", error);
+      setAviso({
+        titulo: "Error al exportar",
+        mensaje: `No se pudo generar el archivo de inventario. ${error instanceof Error ? error.message : String(error)}`,
+      });
+    }
+  };
+
   return (
     <>
       <div className={cn("efecto-cristal p-6 rounded-2xl border flex flex-col gap-4 transition-all", !puedeEditarTicket && !esDueño ? "opacity-75 border-slate-200 pointer-events-none" : "border-slate-200/50 dark:border-white/10")}>
@@ -344,7 +363,23 @@ export default function SeccionAdministracion({ setAviso }: PropsSeccionConfig) 
       </div>
 
       <div className={cn("efecto-cristal p-6 rounded-2xl border flex flex-col gap-4 transition-all", !esDueño ? "opacity-75 border-slate-200 pointer-events-none" : "border-slate-200/50 dark:border-white/10")}>
-        <h2 className="text-lg font-bold flex items-center gap-1 border-b border-slate-200 dark:border-white/10 pb-3 text-slate-900 dark:text-slate-100"><FileSpreadsheet size={20} className="text-emerald-600 dark:text-emerald-400" /> Importar Excel <AyudaContextual etiqueta="Importar Excel" texto="Carga productos desde una hoja de cálculo compatible. La importación omite los nombres que ya existen para evitar duplicados." /></h2>
+        <h2 className="text-lg font-bold flex items-center gap-1 border-b border-slate-200 dark:border-white/10 pb-3 text-slate-900 dark:text-slate-100"><FileSpreadsheet size={20} className="text-emerald-600 dark:text-emerald-400" /> Inventario en Excel <AyudaContextual etiqueta="Inventario en Excel" texto="Exporta el inventario completo en hojas separadas por categoría o importa productos desde una hoja de cálculo compatible." /></h2>
+
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 bg-blue-50 dark:bg-blue-900/20 rounded-xl border border-blue-200 dark:border-blue-800/30">
+          <div>
+            <p className="text-sm font-bold text-blue-900 dark:text-blue-200">Exportar inventario completo</p>
+            <p className="text-xs text-blue-800 dark:text-blue-300 mt-1">Incluye todos los productos, hojas por categoría, productos sin categoría y detalle de lotes. No incluye imágenes.</p>
+          </div>
+          {esDueño && (
+            <button
+              type="button"
+              onClick={manejarExportarInventario}
+              className="shrink-0 inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 px-4 py-2.5 text-sm font-bold text-white transition-colors"
+            >
+              <Download size={16} /> Descargar inventario
+            </button>
+          )}
+        </div>
         
         <div className="flex items-start gap-3 p-4 bg-emerald-50 dark:bg-emerald-900/20 text-emerald-800 dark:text-emerald-300 rounded-xl text-sm border border-emerald-200 dark:border-emerald-800/30">
           <Info size={20} className="shrink-0 mt-0.5" />

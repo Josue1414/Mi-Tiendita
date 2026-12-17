@@ -45,7 +45,7 @@ export default function VistaConfiguracion() {
         abierto={Boolean(aviso)} 
         titulo={aviso?.titulo ?? "Aviso"} 
         mensaje={aviso?.mensaje ?? ""} 
-        tipo={aviso?.titulo === "Importación completada" ? "exito" : "advertencia"} 
+        tipo={["Importación completada", "Exportación completada"].includes(aviso?.titulo ?? "") ? "exito" : "advertencia"}
         alCerrar={() => setAviso(null)} 
       />
       
